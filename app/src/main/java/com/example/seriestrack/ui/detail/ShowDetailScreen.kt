@@ -1,31 +1,207 @@
 package com.example.seriestrack.ui.detail
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import coil.compose.AsyncImage
+import com.example.seriestrack.R
+import com.example.seriestrack.data.model.ShowDetails
+import com.example.seriestrack.ui.components.ErrorView
+import com.example.seriestrack.ui.components.LoadingView
+import com.example.seriestrack.ui.theme.SeriesTrackTheme
+import java.util.Locale
 
 @Composable
 fun ShowDetailScreen(
     onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    viewModel: ShowDetailViewModel = viewModel(factory = ShowDetailViewModel.Factory)
+) {
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    ShowDetailContent(
+        uiState = uiState,
+        onBack = onBack,
+        onRetry = viewModel::retry,
+        modifier = modifier
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShowDetailContent(
+    uiState: ShowDetailUiState,
+    onBack: () -> Unit,
+    onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Column(
-        modifier = modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Text(text = "Show detail")
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onBack) {
-            Text(text = "Back")
+    Scaffold(
+        modifier = modifier,
+        topBar = {
+            TopAppBar(
+                title = {
+                    if (uiState is ShowDetailUiState.Success) {
+                        Text(
+                            text = uiState.show.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                },
+                // The back button stays available while loading and on error.
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.ic_arrow_back),
+                            contentDescription = stringResource(id = R.string.detail_back)
+                        )
+                    }
+                }
+            )
         }
+    ) { innerPadding ->
+        val contentModifier = Modifier.padding(innerPadding)
+        when (uiState) {
+            ShowDetailUiState.Loading -> LoadingView(modifier = contentModifier)
+
+            ShowDetailUiState.Error -> ErrorView(
+                message = stringResource(id = R.string.detail_error_loading),
+                onRetry = onRetry,
+                modifier = contentModifier
+            )
+
+            is ShowDetailUiState.Success -> ShowDetailBody(
+                show = uiState.show,
+                modifier = contentModifier
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShowDetailBody(
+    show: ShowDetails,
+    modifier: Modifier = Modifier
+) {
+    // The whole sheet scrolls in a single LazyColumn, from the image to the episodes.
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        item(key = "header") {
+            ShowHeader(show = show)
+        }
+    }
+}
+
+@Composable
+private fun ShowHeader(
+    show: ShowDetails,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
+        AsyncImage(
+            model = show.imagePath,
+            // The name is displayed below the image, so the image is decorative.
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(300.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+        )
+        Column(
+            modifier = Modifier.padding(start = 16.dp, top = 16.dp, end = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(text = show.name, style = MaterialTheme.typography.headlineSmall)
+            val origin = listOfNotNull(show.network, show.country, show.status)
+                .filter { it.isNotBlank() }
+                .joinToString(separator = " · ")
+            if (origin.isNotEmpty()) {
+                Text(
+                    text = origin,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            if (!show.startDate.isNullOrBlank()) {
+                InfoText(text = stringResource(id = R.string.detail_started, show.startDate))
+            }
+            if (!show.endDate.isNullOrBlank()) {
+                InfoText(text = stringResource(id = R.string.detail_ended, show.endDate))
+            }
+            if (show.runtime != null && show.runtime > 0) {
+                InfoText(text = stringResource(id = R.string.detail_runtime, show.runtime))
+            }
+            val rating = show.rating?.toDoubleOrNull()
+            if (rating != null && rating > 0) {
+                InfoText(
+                    text = stringResource(
+                        id = R.string.detail_rating,
+                        String.format(Locale.getDefault(), "%.1f", rating)
+                    )
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoText(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier
+    )
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ShowDetailContentPreview() {
+    val show = ShowDetails(
+        id = 35624,
+        name = "The Flash",
+        permalink = "the-flash",
+        startDate = "2014-10-07",
+        country = "US",
+        status = "Ended",
+        runtime = 60,
+        network = "The CW",
+        rating = "9.3028",
+
+    )
+    SeriesTrackTheme {
+        ShowDetailContent(
+            uiState = ShowDetailUiState.Success(show),
+            onBack = {},
+            onRetry = {}
+        )
     }
 }
