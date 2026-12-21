@@ -1,20 +1,34 @@
 package com.example.seriestrack.ui.list
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -24,6 +38,10 @@ import com.example.seriestrack.data.model.TvShow
 import com.example.seriestrack.ui.components.ErrorView
 import com.example.seriestrack.ui.components.LoadingView
 import com.example.seriestrack.ui.theme.SeriesTrackTheme
+
+// The next page is requested when one of the last items of the grid becomes visible.
+private const val LOAD_MORE_THRESHOLD = 6
+private const val FOOTER_KEY = "footer"
 
 @Composable
 fun ShowListScreen(
@@ -37,6 +55,8 @@ fun ShowListScreen(
         uiState = uiState,
         onShowClick = onShowClick,
         onRetry = viewModel::retry,
+        onLoadMore = viewModel::loadNextPage,
+        onRetryNextPage = viewModel::retryNextPage,
         modifier = modifier
     )
 }
@@ -47,6 +67,8 @@ fun ShowListContent(
     uiState: ShowListUiState,
     onShowClick: (String) -> Unit,
     onRetry: () -> Unit,
+    onLoadMore: () -> Unit,
+    onRetryNextPage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -66,8 +88,10 @@ fun ShowListContent(
             )
 
             is ShowListUiState.Success -> ShowGrid(
-                shows = uiState.shows,
+                state = uiState,
                 onShowClick = onShowClick,
+                onLoadMore = onLoadMore,
+                onRetryNextPage = onRetryNextPage,
                 modifier = contentModifier
             )
         }
@@ -76,41 +100,122 @@ fun ShowListContent(
 
 @Composable
 private fun ShowGrid(
-    shows: List<TvShow>,
+    state: ShowListUiState.Success,
     onShowClick: (String) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetryNextPage: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val gridState = rememberLazyGridState()
+    val isNearEnd by remember(gridState) {
+        derivedStateOf {
+            val layoutInfo = gridState.layoutInfo
+            val lastVisibleIndex = layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            layoutInfo.totalItemsCount > 0 &&
+                lastVisibleIndex >= layoutInfo.totalItemsCount - LOAD_MORE_THRESHOLD
+        }
+    }
+    // The size is part of the key: if a page does not fill the screen,
+    // the end stays visible and the next page is still requested.
+    LaunchedEffect(isNearEnd, state.shows.size) {
+        if (isNearEnd) onLoadMore()
+    }
+
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 160.dp),
+        state = gridState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        items(items = shows, key = { show -> show.id }) { show ->
+        items(items = state.shows, key = { show -> show.id }) { show ->
             ShowCard(
                 show = show,
                 onClick = { onShowClick(show.permalink) }
             )
         }
+        if (state.isLoadingNextPage || state.nextPageFailed) {
+            item(key = FOOTER_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                ShowGridFooter(
+                    isLoading = state.isLoadingNextPage,
+                    onRetry = onRetryNextPage
+                )
+            }
+        }
     }
 }
+
+@Composable
+private fun ShowGridFooter(
+    isLoading: Boolean,
+    onRetry: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (isLoading) {
+        Row(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CircularProgressIndicator(modifier = Modifier.size(24.dp))
+            Text(
+                text = stringResource(id = R.string.list_loading_more),
+                modifier = Modifier.padding(start = 12.dp)
+            )
+        }
+    } else {
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = stringResource(id = R.string.list_error_next_page),
+                color = MaterialTheme.colorScheme.error,
+                textAlign = TextAlign.Center
+            )
+            TextButton(onClick = onRetry) {
+                Text(text = stringResource(id = R.string.common_retry))
+            }
+        }
+    }
+}
+
+private val previewShows = listOf(
+    TvShow(id = 1, name = "The Flash", permalink = "the-flash", network = "The CW", country = "US", status = "Ended"),
+    TvShow(id = 2, name = "Game of Thrones", permalink = "game-of-thrones", network = "HBO", country = "US", status = "Ended"),
+    TvShow(id = 3, name = "Stranger Things", permalink = "stranger-things", network = "Netflix", country = "US", status = "Running"),
+    TvShow(id = 4, name = "Arrow", permalink = "arrow", network = "The CW", country = "US", status = "Ended")
+)
 
 @Preview(showBackground = true)
 @Composable
 private fun ShowListContentPreview() {
     SeriesTrackTheme {
         ShowListContent(
-            uiState = ShowListUiState.Success(
-                shows = listOf(
-                    TvShow(id = 1, name = "The Flash", permalink = "the-flash", network = "The CW", country = "US", status = "Ended"),
-                    TvShow(id = 2, name = "Game of Thrones", permalink = "game-of-thrones", network = "HBO", country = "US", status = "Ended"),
-                    TvShow(id = 3, name = "Stranger Things", permalink = "stranger-things", network = "Netflix", country = "US", status = "Running"),
-                    TvShow(id = 4, name = "Arrow", permalink = "arrow", network = "The CW", country = "US", status = "Ended")
-                )
-            ),
+            uiState = ShowListUiState.Success(shows = previewShows, isLoadingNextPage = true),
             onShowClick = {},
-            onRetry = {}
+            onRetry = {},
+            onLoadMore = {},
+            onRetryNextPage = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ShowListNextPageErrorPreview() {
+    SeriesTrackTheme {
+        ShowListContent(
+            uiState = ShowListUiState.Success(shows = previewShows, nextPageFailed = true),
+            onShowClick = {},
+            onRetry = {},
+            onLoadMore = {},
+            onRetryNextPage = {}
         )
     }
 }

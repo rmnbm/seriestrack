@@ -2,4 +2,6 @@
     <string name="app_name">SeriesTrack</string>
     <string name="common_retry">Retry</string>
     <string name="list_error_loading">Unable to load shows. Check your connection and try again.</string>
+    <string name="list_loading_more">Loading more shows…</string>
+    <string name="list_error_next_page">Unable to load more shows.</string>
 </resources>
