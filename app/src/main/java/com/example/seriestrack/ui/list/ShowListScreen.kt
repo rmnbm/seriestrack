@@ -1,5 +1,9 @@
 package com.example.seriestrack.ui.list
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,11 +26,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -108,31 +112,39 @@ fun ShowListContent(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             )
-            val contentModifier = Modifier.weight(1f)
-            when (uiState) {
-                ShowListUiState.Loading -> LoadingView(modifier = contentModifier)
+            // Fade between loading, error and content. The key is the type of the state,
+            // so that a new page or a refresh does not replay the animation.
+            AnimatedContent(
+                targetState = uiState,
+                contentKey = { state -> state::class },
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                modifier = Modifier.weight(1f),
+                label = "show_list_content"
+            ) { state ->
+                when (state) {
+                    ShowListUiState.Loading -> LoadingView()
 
-                ShowListUiState.Error -> ErrorView(
-                    message = stringResource(id = R.string.list_error_loading),
-                    onRetry = onRetry,
-                    modifier = contentModifier
-                )
+                    ShowListUiState.Error -> ErrorView(
+                        message = stringResource(id = R.string.list_error_loading),
+                        onRetry = onRetry
+                    )
 
-                is ShowListUiState.Success -> if (uiState.shows.isEmpty()) {
-                    // An empty result is not an error: there is nothing to retry.
-                    EmptyResults(modifier = contentModifier)
-                } else {
-                    PullToRefreshBox(
-                        isRefreshing = uiState.isRefreshing,
-                        onRefresh = onRefresh,
-                        modifier = contentModifier
-                    ) {
-                        ShowGrid(
-                            state = uiState,
-                            onShowClick = onShowClick,
-                            onLoadMore = onLoadMore,
-                            onRetryNextPage = onRetryNextPage
-                        )
+                    is ShowListUiState.Success -> if (state.shows.isEmpty()) {
+                        // An empty result is not an error: there is nothing to retry.
+                        EmptyResults()
+                    } else {
+                        PullToRefreshBox(
+                            isRefreshing = state.isRefreshing,
+                            onRefresh = onRefresh,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            ShowGrid(
+                                state = state,
+                                onShowClick = onShowClick,
+                                onLoadMore = onLoadMore,
+                                onRetryNextPage = onRetryNextPage
+                            )
+                        }
                     }
                 }
             }
@@ -228,7 +240,9 @@ private fun ShowGrid(
         items(items = state.shows, key = { show -> show.id }) { show ->
             ShowCard(
                 show = show,
-                onClick = { onShowClick(show.permalink) }
+                onClick = { onShowClick(show.permalink) },
+                // Animates the cards when the list changes, for example after a refresh.
+                modifier = Modifier.animateItem()
             )
         }
         if (state.isLoadingNextPage || state.nextPageFailed) {
