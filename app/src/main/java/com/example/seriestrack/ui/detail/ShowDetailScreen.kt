@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -140,6 +143,12 @@ private fun ShowDetailBody(
         if (show.countdown != null) {
             item(key = "next_episode") {
                 NextEpisodeCard(countdown = show.countdown)
+            }
+        }
+        val pictures = show.pictures.orEmpty().filter { it.isNotBlank() }.distinct()
+        if (pictures.isNotEmpty()) {
+            item(key = "pictures") {
+                PictureGallery(pictures = pictures)
             }
         }
     }
@@ -287,6 +296,46 @@ private fun NextEpisodeCard(
             }
         }
     }
+}
+
+@Composable
+private fun PictureGallery(
+    pictures: List<String>,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionTitle(
+            text = stringResource(id = R.string.detail_pictures),
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+        LazyRow(
+            contentPadding = PaddingValues(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            itemsIndexed(items = pictures, key = { _, url -> url }) { index, url ->
+                AsyncImage(
+                    model = url,
+                    contentDescription = stringResource(
+                        id = R.string.detail_picture_description,
+                        index + 1,
+                        pictures.size
+                    ),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .height(120.dp)
+                        // EpisoDate pictures are 275 x 180 pixels.
+                        .aspectRatio(275f / 180f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(text = text, style = MaterialTheme.typography.titleMedium, modifier = modifier)
 }
 
 @Preview(showBackground = true)
