@@ -1,4 +1,4 @@
-﻿package com.example.seriestrack.data.model
+package com.example.seriestrack.data.model
 
 import com.google.gson.annotations.SerializedName
 
