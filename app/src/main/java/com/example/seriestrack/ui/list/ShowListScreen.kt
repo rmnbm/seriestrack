@@ -13,9 +13,14 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,7 +32,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -50,9 +58,14 @@ fun ShowListScreen(
     viewModel: ShowListViewModel = viewModel(factory = ShowListViewModel.Factory)
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
 
     ShowListContent(
         uiState = uiState,
+        query = query,
+        onQueryChange = viewModel::onQueryChange,
+        onSearch = viewModel::search,
+        onClearSearch = viewModel::clearSearch,
         onShowClick = onShowClick,
         onRetry = viewModel::retry,
         onLoadMore = viewModel::loadNextPage,
@@ -65,6 +78,10 @@ fun ShowListScreen(
 @Composable
 fun ShowListContent(
     uiState: ShowListUiState,
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onClearSearch: () -> Unit,
     onShowClick: (String) -> Unit,
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
@@ -77,25 +94,74 @@ fun ShowListContent(
             TopAppBar(title = { Text(text = stringResource(id = R.string.app_name)) })
         }
     ) { innerPadding ->
-        val contentModifier = Modifier.padding(innerPadding)
-        when (uiState) {
-            ShowListUiState.Loading -> LoadingView(modifier = contentModifier)
-
-            ShowListUiState.Error -> ErrorView(
-                message = stringResource(id = R.string.list_error_loading),
-                onRetry = onRetry,
-                modifier = contentModifier
+        Column(modifier = Modifier.padding(innerPadding)) {
+            SearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                onSearch = onSearch,
+                onClear = onClearSearch,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 4.dp)
             )
+            val contentModifier = Modifier.weight(1f)
+            when (uiState) {
+                ShowListUiState.Loading -> LoadingView(modifier = contentModifier)
 
-            is ShowListUiState.Success -> ShowGrid(
-                state = uiState,
-                onShowClick = onShowClick,
-                onLoadMore = onLoadMore,
-                onRetryNextPage = onRetryNextPage,
-                modifier = contentModifier
-            )
+                ShowListUiState.Error -> ErrorView(
+                    message = stringResource(id = R.string.list_error_loading),
+                    onRetry = onRetry,
+                    modifier = contentModifier
+                )
+
+                is ShowListUiState.Success -> ShowGrid(
+                    state = uiState,
+                    onShowClick = onShowClick,
+                    onLoadMore = onLoadMore,
+                    onRetryNextPage = onRetryNextPage,
+                    modifier = contentModifier
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun SearchField(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    onSearch: () -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val focusManager = LocalFocusManager.current
+    OutlinedTextField(
+        value = query,
+        onValueChange = onQueryChange,
+        modifier = modifier,
+        placeholder = { Text(text = stringResource(id = R.string.list_search_placeholder)) },
+        leadingIcon = {
+            Icon(painter = painterResource(id = R.drawable.ic_search), contentDescription = null)
+        },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = onClear) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.ic_clear),
+                        contentDescription = stringResource(id = R.string.list_search_clear)
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(
+            onSearch = {
+                onSearch()
+                focusManager.clearFocus()
+            }
+        )
+    )
 }
 
 @Composable
@@ -198,6 +264,10 @@ private fun ShowListContentPreview() {
     SeriesTrackTheme {
         ShowListContent(
             uiState = ShowListUiState.Success(shows = previewShows, isLoadingNextPage = true),
+            query = "",
+            onQueryChange = {},
+            onSearch = {},
+            onClearSearch = {},
             onShowClick = {},
             onRetry = {},
             onLoadMore = {},
@@ -212,6 +282,10 @@ private fun ShowListNextPageErrorPreview() {
     SeriesTrackTheme {
         ShowListContent(
             uiState = ShowListUiState.Success(shows = previewShows, nextPageFailed = true),
+            query = "",
+            onQueryChange = {},
+            onSearch = {},
+            onClearSearch = {},
             onShowClick = {},
             onRetry = {},
             onLoadMore = {},

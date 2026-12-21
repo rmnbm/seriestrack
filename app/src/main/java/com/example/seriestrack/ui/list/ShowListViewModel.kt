@@ -19,6 +19,13 @@ class ShowListViewModel(
     private val _uiState = MutableStateFlow<ShowListUiState>(ShowListUiState.Loading)
     val uiState: StateFlow<ShowListUiState> = _uiState.asStateFlow()
 
+    // Text typed in the search field, kept here so that it survives configuration changes.
+    private val _query = MutableStateFlow("")
+    val query: StateFlow<String> = _query.asStateFlow()
+
+    // Search currently displayed. An empty value means the popular shows.
+    private var activeQuery = ""
+
     private var currentPage = 0
     private var totalPages = 0
     private var loadJob: Job? = null
@@ -29,6 +36,27 @@ class ShowListViewModel(
 
     fun retry() {
         loadFirstPage()
+    }
+
+    fun onQueryChange(text: String) {
+        _query.value = text
+    }
+
+    fun search() {
+        val text = _query.value.trim()
+        if (text.isEmpty()) {
+            clearSearch()
+            return
+        }
+        activeQuery = text
+        restartFromFirstPage()
+    }
+
+    fun clearSearch() {
+        _query.value = ""
+        if (activeQuery.isEmpty()) return
+        activeQuery = ""
+        restartFromFirstPage()
     }
 
     fun loadNextPage() {
@@ -55,9 +83,22 @@ class ShowListViewModel(
         loadPage(1)
     }
 
+    private fun restartFromFirstPage() {
+        // Cancel the previous request, so that a late response cannot replace the new results.
+        loadJob?.cancel()
+        _uiState.value = ShowListUiState.Loading
+        loadPage(1)
+    }
+
     private fun loadPage(page: Int) {
+        val query = activeQuery
         loadJob = viewModelScope.launch {
-            repository.getPopular(page)
+            val result = if (query.isEmpty()) {
+                repository.getPopular(page)
+            } else {
+                repository.search(query, page)
+            }
+            result
                 .onSuccess { response ->
                     val previousShows = if (page == 1) {
                         emptyList()
