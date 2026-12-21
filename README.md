@@ -1,4 +1,4 @@
-﻿# SeriesTrack
+# SeriesTrack
 
 SeriesTrack is an Android application built with Jetpack Compose and Material 3. It displays a paginated list of TV shows with search functionality and a detailed view for each show. All data is fetched on demand from the EpisoDate REST API with no local persistence.
 
