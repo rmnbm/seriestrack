@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">SeriesTrack</string>
+    <string name="common_retry">Retry</string>
 </resources>
