@@ -8,6 +8,7 @@ sealed interface ShowListUiState {
     data class Success(
         val shows: List<TvShow>,
         val isLoadingNextPage: Boolean = false,
+        val isRefreshing: Boolean = false,
         val nextPageFailed: Boolean = false,
         val endReached: Boolean = false
     ) : ShowListUiState
