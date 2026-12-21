@@ -112,11 +112,17 @@ fun ShowListContent(
                     .fillMaxWidth()
                     .padding(horizontal = 12.dp, vertical = 4.dp)
             )
-            // Fade between loading, error and content. The key is the type of the state,
-            // so that a new page or a refresh does not replay the animation.
+            // Fade between loading, error and content. Each list (popular shows or one search)
+            // has its own key, so a new search gets a new grid that starts at the top,
+            // while a new page or a refresh keeps the grid and its scroll position.
             AnimatedContent(
                 targetState = uiState,
-                contentKey = { state -> state::class },
+                contentKey = { state ->
+                    when (state) {
+                        is ShowListUiState.Success -> "results:${state.query}"
+                        else -> state::class
+                    }
+                },
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 modifier = Modifier.weight(1f),
                 label = "show_list_content"

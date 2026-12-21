@@ -136,6 +136,7 @@ class ShowListViewModel(
                     _uiState.value = ShowListUiState.Success(
                         // A show can appear on two pages, and a duplicate id would crash the grid.
                         shows = (previousShows + response.tvShows).distinctBy { it.id },
+                        query = query,
                         endReached = currentPage >= totalPages
                     )
                 }

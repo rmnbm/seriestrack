@@ -7,6 +7,8 @@ sealed interface ShowListUiState {
 
     data class Success(
         val shows: List<TvShow>,
+        // Search that produced these shows. An empty value means the popular shows.
+        val query: String = "",
         val isLoadingNextPage: Boolean = false,
         val isRefreshing: Boolean = false,
         val nextPageFailed: Boolean = false,
