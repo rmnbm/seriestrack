@@ -7,4 +7,18 @@
     <string name="list_search_placeholder">Search a show…</string>
     <string name="list_search_clear">Clear search</string>
     <string name="list_empty_results">No shows found. Try another search.</string>
+    <string name="detail_back">Back</string>
+    <string name="detail_error_loading">Unable to load this show. Check your connection and try again.</string>
+    <string name="detail_started">Started: %1$s</string>
+    <string name="detail_ended">Ended: %1$s</string>
+    <string name="detail_runtime">%1$d min per episode</string>
+    <string name="detail_rating">Rating: %1$s/10</string>
+    <string name="detail_next_episode">Next episode</string>
+    <string name="detail_next_episode_number">Season %1$d, episode %2$d</string>
+    <string name="detail_pictures">Pictures</string>
+    <string name="detail_picture_description">Picture %1$d of %2$d</string>
+    <string name="detail_episodes">Episodes</string>
+    <string name="detail_season">Season %1$d</string>
+    <string name="detail_episode_title">%1$d · %2$s</string>
+    <string name="detail_episode_untitled">Episode %1$d</string>
 </resources>
