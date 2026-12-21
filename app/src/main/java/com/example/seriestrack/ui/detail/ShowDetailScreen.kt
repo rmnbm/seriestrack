@@ -1,5 +1,9 @@
 package com.example.seriestrack.ui.detail
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -102,20 +106,24 @@ fun ShowDetailContent(
             )
         }
     ) { innerPadding ->
-        val contentModifier = Modifier.padding(innerPadding)
-        when (uiState) {
-            ShowDetailUiState.Loading -> LoadingView(modifier = contentModifier)
+        // Fade from the loading indicator to the sheet or to the error.
+        AnimatedContent(
+            targetState = uiState,
+            contentKey = { state -> state::class },
+            transitionSpec = { fadeIn() togetherWith fadeOut() },
+            modifier = Modifier.padding(innerPadding),
+            label = "show_detail_content"
+        ) { state ->
+            when (state) {
+                ShowDetailUiState.Loading -> LoadingView()
 
-            ShowDetailUiState.Error -> ErrorView(
-                message = stringResource(id = R.string.detail_error_loading),
-                onRetry = onRetry,
-                modifier = contentModifier
-            )
+                ShowDetailUiState.Error -> ErrorView(
+                    message = stringResource(id = R.string.detail_error_loading),
+                    onRetry = onRetry
+                )
 
-            is ShowDetailUiState.Success -> ShowDetailBody(
-                show = uiState.show,
-                modifier = contentModifier
-            )
+                is ShowDetailUiState.Success -> ShowDetailBody(show = state.show)
+            }
         }
     }
 }
