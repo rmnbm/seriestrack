@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.seriestrack.data.repository.ShowRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +30,7 @@ class ShowListViewModel(
     private var currentPage = 0
     private var totalPages = 0
     private var loadJob: Job? = null
+    private var debounceJob: Job? = null
 
     init {
         loadFirstPage()
@@ -40,19 +42,34 @@ class ShowListViewModel(
 
     fun onQueryChange(text: String) {
         _query.value = text
+        // Live search: wait until the user stops typing before calling the API.
+        debounceJob?.cancel()
+        debounceJob = viewModelScope.launch {
+            delay(SEARCH_DEBOUNCE_MILLIS)
+            runSearch()
+        }
     }
 
     fun search() {
+        // The keyboard search action does not wait for the delay.
+        debounceJob?.cancel()
+        runSearch()
+    }
+
+    private fun runSearch() {
         val text = _query.value.trim()
         if (text.isEmpty()) {
             clearSearch()
             return
         }
+        // The same search is already displayed: avoid a second identical call.
+        if (text == activeQuery && _uiState.value !is ShowListUiState.Error) return
         activeQuery = text
         restartFromFirstPage()
     }
 
     fun clearSearch() {
+        debounceJob?.cancel()
         _query.value = ""
         if (activeQuery.isEmpty()) return
         activeQuery = ""
@@ -126,6 +143,8 @@ class ShowListViewModel(
     }
 
     companion object {
+        private const val SEARCH_DEBOUNCE_MILLIS = 500L
+
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 ShowListViewModel(ShowRepository())
