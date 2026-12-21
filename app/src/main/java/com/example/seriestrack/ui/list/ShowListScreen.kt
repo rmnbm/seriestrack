@@ -1,6 +1,7 @@
 package com.example.seriestrack.ui.list
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -114,15 +115,36 @@ fun ShowListContent(
                     modifier = contentModifier
                 )
 
-                is ShowListUiState.Success -> ShowGrid(
-                    state = uiState,
-                    onShowClick = onShowClick,
-                    onLoadMore = onLoadMore,
-                    onRetryNextPage = onRetryNextPage,
-                    modifier = contentModifier
-                )
+                is ShowListUiState.Success -> if (uiState.shows.isEmpty()) {
+                    // An empty result is not an error: there is nothing to retry.
+                    EmptyResults(modifier = contentModifier)
+                } else {
+                    ShowGrid(
+                        state = uiState,
+                        onShowClick = onShowClick,
+                        onLoadMore = onLoadMore,
+                        onRetryNextPage = onRetryNextPage,
+                        modifier = contentModifier
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun EmptyResults(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = stringResource(id = R.string.list_empty_results),
+            style = MaterialTheme.typography.bodyLarge,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -283,6 +305,24 @@ private fun ShowListNextPageErrorPreview() {
         ShowListContent(
             uiState = ShowListUiState.Success(shows = previewShows, nextPageFailed = true),
             query = "",
+            onQueryChange = {},
+            onSearch = {},
+            onClearSearch = {},
+            onShowClick = {},
+            onRetry = {},
+            onLoadMore = {},
+            onRetryNextPage = {}
+        )
+    }
+}
+
+@Preview(showBackground = true)
+@Composable
+private fun ShowListEmptyResultsPreview() {
+    SeriesTrackTheme {
+        ShowListContent(
+            uiState = ShowListUiState.Success(shows = emptyList(), endReached = true),
+            query = "zzzz",
             onQueryChange = {},
             onSearch = {},
             onClearSearch = {},
