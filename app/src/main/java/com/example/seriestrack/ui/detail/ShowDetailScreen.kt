@@ -13,6 +13,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.seriestrack.R
+import com.example.seriestrack.data.model.Countdown
 import com.example.seriestrack.data.model.ShowDetails
 import com.example.seriestrack.ui.components.ErrorView
 import com.example.seriestrack.ui.components.LoadingView
@@ -132,6 +135,11 @@ private fun ShowDetailBody(
         if (!show.description.isNullOrBlank()) {
             item(key = "description") {
                 ShowDescription(html = show.description)
+            }
+        }
+        if (show.countdown != null) {
+            item(key = "next_episode") {
+                NextEpisodeCard(countdown = show.countdown)
             }
         }
     }
@@ -239,6 +247,48 @@ private fun ShowDescription(
     )
 }
 
+@Composable
+private fun NextEpisodeCard(
+    countdown: Countdown,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(
+                text = stringResource(id = R.string.detail_next_episode),
+                style = MaterialTheme.typography.titleMedium
+            )
+            Text(
+                text = stringResource(
+                    id = R.string.detail_next_episode_number,
+                    countdown.season,
+                    countdown.episode
+                ),
+                style = MaterialTheme.typography.bodyMedium
+            )
+            if (!countdown.name.isNullOrBlank()) {
+                Text(text = countdown.name, style = MaterialTheme.typography.bodyMedium)
+            }
+            val airDate = remember(countdown.airDate) {
+                AirDateFormatter.formatDateTime(countdown.airDate)
+            }
+            if (airDate != null) {
+                Text(text = airDate, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun ShowDetailContentPreview() {
@@ -253,7 +303,8 @@ private fun ShowDetailContentPreview() {
         network = "The CW",
         rating = "9.3028",
         description = "<p>Barry Allen is a <b>police forensic scientist</b>.</p>",
-        genres = listOf("Drama", "Action", "Science-Fiction")
+        genres = listOf("Drama", "Action", "Science-Fiction"),
+        countdown = Countdown(season = 10, episode = 1, name = "A New World", airDate = "2025-01-01 01:00:00")
     )
     SeriesTrackTheme {
         ShowDetailContent(
