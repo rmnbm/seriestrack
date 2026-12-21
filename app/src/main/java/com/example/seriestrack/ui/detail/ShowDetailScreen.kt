@@ -5,12 +5,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -28,6 +30,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
@@ -43,6 +46,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
 import com.example.seriestrack.R
 import com.example.seriestrack.data.model.Countdown
+import com.example.seriestrack.data.model.Episode
 import com.example.seriestrack.data.model.ShowDetails
 import com.example.seriestrack.ui.components.ErrorView
 import com.example.seriestrack.ui.components.LoadingView
@@ -151,6 +155,7 @@ private fun ShowDetailBody(
                 PictureGallery(pictures = pictures)
             }
         }
+        episodesSection(episodes = show.episodes.orEmpty())
     }
 }
 
@@ -338,6 +343,74 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(text = text, style = MaterialTheme.typography.titleMedium, modifier = modifier)
 }
 
+private fun LazyListScope.episodesSection(episodes: List<Episode>) {
+    // Two episodes with the same season and number would share a key and crash the list.
+    val seasons = episodes
+        .distinctBy { it.season to it.episode }
+        .sortedWith(compareBy({ it.season }, { it.episode }))
+        .groupBy { it.season }
+    if (seasons.isEmpty()) return
+
+    item(key = "episodes_title") {
+        SectionTitle(
+            text = stringResource(id = R.string.detail_episodes),
+            modifier = Modifier.padding(horizontal = 16.dp)
+        )
+    }
+    seasons.forEach { (season, seasonEpisodes) ->
+        stickyHeader(key = "season_$season") {
+            Text(
+                text = stringResource(id = R.string.detail_season, season),
+                style = MaterialTheme.typography.titleSmall,
+                // Opaque background, so that the episodes do not show through the header.
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
+        }
+        items(
+            items = seasonEpisodes,
+            key = { episode -> "episode_${episode.season}_${episode.episode}" }
+        ) { episode ->
+            EpisodeRow(episode = episode)
+        }
+    }
+}
+
+@Composable
+private fun EpisodeRow(
+    episode: Episode,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        val title = if (episode.name.isNullOrBlank()) {
+            stringResource(id = R.string.detail_episode_untitled, episode.episode)
+        } else {
+            stringResource(id = R.string.detail_episode_title, episode.episode, episode.name)
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.weight(1f)
+        )
+        val airDate = remember(episode.airDate) { AirDateFormatter.formatDate(episode.airDate) }
+        if (airDate != null) {
+            Text(
+                text = airDate,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
 @Preview(showBackground = true)
 @Composable
 private fun ShowDetailContentPreview() {
@@ -353,7 +426,11 @@ private fun ShowDetailContentPreview() {
         rating = "9.3028",
         description = "<p>Barry Allen is a <b>police forensic scientist</b>.</p>",
         genres = listOf("Drama", "Action", "Science-Fiction"),
-        countdown = Countdown(season = 10, episode = 1, name = "A New World", airDate = "2025-01-01 01:00:00")
+        countdown = Countdown(season = 10, episode = 1, name = "A New World", airDate = "2025-01-01 01:00:00"),
+        episodes = listOf(
+            Episode(season = 1, episode = 1, name = "Pilot", airDate = "2014-10-08 00:00:00"),
+            Episode(season = 1, episode = 2, name = "Fastest Man Alive", airDate = "2014-10-15 00:00:00")
+        )
     )
     SeriesTrackTheme {
         ShowDetailContent(
