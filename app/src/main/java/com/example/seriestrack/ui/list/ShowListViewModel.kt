@@ -76,6 +76,15 @@ class ShowListViewModel(
         restartFromFirstPage()
     }
 
+    fun refresh() {
+        val state = _uiState.value as? ShowListUiState.Success ?: return
+        if (state.isRefreshing) return
+        // The shows stay displayed while page 1 is loaded again.
+        loadJob?.cancel()
+        _uiState.value = state.copy(isRefreshing = true, isLoadingNextPage = false)
+        loadPage(page = 1, isRefresh = true)
+    }
+
     fun loadNextPage() {
         val state = _uiState.value as? ShowListUiState.Success ?: return
         // A failed page is only requested again through retryNextPage(), to avoid a request loop.
@@ -107,7 +116,7 @@ class ShowListViewModel(
         loadPage(1)
     }
 
-    private fun loadPage(page: Int) {
+    private fun loadPage(page: Int, isRefresh: Boolean = false) {
         val query = activeQuery
         loadJob = viewModelScope.launch {
             val result = if (query.isEmpty()) {
@@ -132,7 +141,10 @@ class ShowListViewModel(
                 }
                 .onFailure {
                     val state = _uiState.value
-                    _uiState.value = if (page > 1 && state is ShowListUiState.Success) {
+                    _uiState.value = if (isRefresh && state is ShowListUiState.Success) {
+                        // A failed refresh keeps the shows already displayed.
+                        state.copy(isRefreshing = false)
+                    } else if (page > 1 && state is ShowListUiState.Success) {
                         // Keep the shows already displayed.
                         state.copy(isLoadingNextPage = false, nextPageFailed = true)
                     } else {

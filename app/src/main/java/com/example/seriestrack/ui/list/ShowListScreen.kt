@@ -22,6 +22,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -71,6 +72,7 @@ fun ShowListScreen(
         onRetry = viewModel::retry,
         onLoadMore = viewModel::loadNextPage,
         onRetryNextPage = viewModel::retryNextPage,
+        onRefresh = viewModel::refresh,
         modifier = modifier
     )
 }
@@ -87,6 +89,7 @@ fun ShowListContent(
     onRetry: () -> Unit,
     onLoadMore: () -> Unit,
     onRetryNextPage: () -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     Scaffold(
@@ -119,13 +122,18 @@ fun ShowListContent(
                     // An empty result is not an error: there is nothing to retry.
                     EmptyResults(modifier = contentModifier)
                 } else {
-                    ShowGrid(
-                        state = uiState,
-                        onShowClick = onShowClick,
-                        onLoadMore = onLoadMore,
-                        onRetryNextPage = onRetryNextPage,
+                    PullToRefreshBox(
+                        isRefreshing = uiState.isRefreshing,
+                        onRefresh = onRefresh,
                         modifier = contentModifier
-                    )
+                    ) {
+                        ShowGrid(
+                            state = uiState,
+                            onShowClick = onShowClick,
+                            onLoadMore = onLoadMore,
+                            onRetryNextPage = onRetryNextPage
+                        )
+                    }
                 }
             }
         }
@@ -293,7 +301,8 @@ private fun ShowListContentPreview() {
             onShowClick = {},
             onRetry = {},
             onLoadMore = {},
-            onRetryNextPage = {}
+            onRetryNextPage = {},
+            onRefresh = {}
         )
     }
 }
@@ -311,7 +320,8 @@ private fun ShowListNextPageErrorPreview() {
             onShowClick = {},
             onRetry = {},
             onLoadMore = {},
-            onRetryNextPage = {}
+            onRetryNextPage = {},
+            onRefresh = {}
         )
     }
 }
@@ -329,7 +339,8 @@ private fun ShowListEmptyResultsPreview() {
             onShowClick = {},
             onRetry = {},
             onLoadMore = {},
-            onRetryNextPage = {}
+            onRetryNextPage = {},
+            onRefresh = {}
         )
     }
 }
