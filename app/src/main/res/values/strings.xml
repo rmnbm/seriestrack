@@ -21,4 +21,5 @@
     <string name="detail_season">Season %1$d</string>
     <string name="detail_episode_title">%1$d · %2$s</string>
     <string name="detail_episode_untitled">Episode %1$d</string>
+    <string name="detail_credit">Data and images provided by EpisoDate.com</string>
 </resources>

@@ -41,8 +41,14 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.fromHtml
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -56,6 +62,8 @@ import com.example.seriestrack.ui.components.ErrorView
 import com.example.seriestrack.ui.components.LoadingView
 import com.example.seriestrack.ui.theme.SeriesTrackTheme
 import java.util.Locale
+
+private const val EPISODATE_URL = "https://www.episodate.com/"
 
 @Composable
 fun ShowDetailScreen(
@@ -164,7 +172,37 @@ private fun ShowDetailBody(
             }
         }
         episodesSection(episodes = show.episodes.orEmpty())
+        item(key = "credit") {
+            EpisodateCredit()
+        }
     }
+}
+
+// The EpisoDate API asks applications to credit the site with a link.
+@Composable
+private fun EpisodateCredit(modifier: Modifier = Modifier) {
+    val text = stringResource(id = R.string.detail_credit)
+    val linkColor = MaterialTheme.colorScheme.primary
+    val credit = remember(text, linkColor) {
+        buildAnnotatedString {
+            withLink(
+                LinkAnnotation.Url(
+                    url = EPISODATE_URL,
+                    styles = TextLinkStyles(style = SpanStyle(color = linkColor))
+                )
+            ) {
+                append(text)
+            }
+        }
+    }
+    Text(
+        text = credit,
+        style = MaterialTheme.typography.bodySmall,
+        textAlign = TextAlign.Center,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+    )
 }
 
 @Composable
